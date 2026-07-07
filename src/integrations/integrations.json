@@ -51,6 +51,13 @@
         "script": "bitbucket.js"
     },
     {
+        "name": "Bitrix24",
+        "urls": [
+            "https://b24-0411og.bitrix24.ru/*"
+        ],
+        "script": "bitrix24.js"
+    },
+    {
         "name": "Breeze",
         "urls": [
             "*://app.breeze.pm/*"

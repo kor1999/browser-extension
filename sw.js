@@ -1,3 +1,30 @@
+const originalRuntimeSendMessage =
+	typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage
+		? chrome.runtime.sendMessage.bind(chrome.runtime)
+		: null;
+
+if (originalRuntimeSendMessage) {
+	chrome.runtime.sendMessage = (...args) => {
+		const maybeCallback = args[args.length - 1];
+		const hasCallback = typeof maybeCallback === 'function';
+		const response = originalRuntimeSendMessage(...args);
+
+		if (hasCallback || !response || typeof response.catch !== 'function') {
+			return response;
+		}
+
+		return response.catch(error => {
+			const message = error && error.message ? error.message : '';
+
+			if (message.includes('Receiving end does not exist')) {
+				return undefined;
+			}
+
+			throw error;
+		});
+	};
+}
+
 try {
 	importScripts(
 		'moment.js',

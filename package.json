@@ -28,7 +28,8 @@
         "compile.dev": "npm run compile.dev.chrome & npm run compile.dev.firefox",
         "compile.prod": "npm run compile.prod.chrome & npm run compile.prod.firefox",
         "compile": "npm run compile.dev & npm run compile.prod",
-        "test": "echo \"Error: no test specified\" && exit 1",
+        "test": "node test/bitrix24-utils.test.js",
+        "test:bitrix24": "node test/bitrix24-utils.test.js",
         "generate.locale": "node tools/generate-locale.js",
         "use.remote.selectors": "node tools/change-selectors-source.js remote",
         "use.local.selectors": "node tools/change-selectors-source.js local"

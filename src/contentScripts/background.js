@@ -47,7 +47,7 @@ aBrowser.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 			}
 		}
 
-		await aBrowser.tabs.sendMessage(tabId, { eventName: 'urlChanged' });
+		await sendTabMessageSafely(tabId, { eventName: 'urlChanged' });
 
 		setTimeout(() => backgroundWebSocketConnect(), 1000);
 
@@ -89,7 +89,7 @@ aBrowser.runtime.onInstalled.addListener(async details => {
 		await unregisterAllIntegrations();
 		await registerEnabledIntegrations();
 	} else {
-		console.error(`[Clockify] [onInstalled] 4: ${details.reason}, `);
+		console.log(`[Clockify] [onInstalled] 4: ${details.reason}, user is not logged in`);
 	}
 });
 
@@ -100,7 +100,7 @@ aBrowser.runtime.onStartup.addListener(async () => {
 		const { entry, error } = await TimeEntry.getEntryInProgress();
 		if (entry === null || error) {
 			this.addReminderTimerOnStartingBrowser();
-			aBrowser.runtime.sendMessage({ eventName: 'createStopTimerEvent' });
+			await sendRuntimeMessageSafely({ eventName: 'createStopTimerEvent' });
 			TimeEntry.startTimerOnStartingBrowser();
 			setTimeEntryInProgress(null);
 			aBrowser.action.setIcon({ path: iconPathEnded });
@@ -298,12 +298,11 @@ async function getDefaultIntegrationSettingsWithPreservingCustomData(
 	const updatedIntegrationSettings = [];
 
 	for (const integration of defaultIntegrationSettings) {
-		const { customUrls } = userIntegrationSettings.find(
+		const savedIntegrationSettings = userIntegrationSettings.find(
 			({ name }) => lower(name) === lower(integration.name)
 		);
-		const { isEnabled } = userIntegrationSettings.find(
-			({ name }) => lower(name) === lower(integration.name)
-		);
+		const customUrls = savedIntegrationSettings?.customUrls || [];
+		const isEnabled = savedIntegrationSettings?.isEnabled ?? integration.isEnabled;
 
 		updatedIntegrationSettings.push({ ...integration, customUrls, isEnabled });
 	}
@@ -458,6 +457,7 @@ function generateIntegrationRegistrationData(integrations) {
 			'vendors.bundle.js',
 			'main.bundle.js',
 			'popupDlg/clockifyButton.js',
+			...(script === 'bitrix24.js' ? ['integrations/bitrix24-utils.js'] : []),
 			`integrations/${script}`,
 		];
 		const css = ['styles/main-integration.css', 'styles/react-datepicker.css'];
@@ -498,22 +498,22 @@ function updateRolesForUser() {
 
 self.addEventListener('online', () => {
 	localStorage.setItem('offline', 'false');
-	aBrowser.runtime.sendMessage({ eventName: 'STATUS_CHANGED_ONLINE' });
+	sendRuntimeMessageSafely({ eventName: 'STATUS_CHANGED_ONLINE' });
 });
 
 self.addEventListener('offline', () => {
 	localStorage.setItem('offline', 'true');
-	aBrowser.runtime.sendMessage({ eventName: 'STATUS_CHANGED_OFFLINE' });
+	sendRuntimeMessageSafely({ eventName: 'STATUS_CHANGED_OFFLINE' });
 });
 
 self.ononline = event => {
 	localStorage.setItem('offline', 'false');
-	aBrowser.runtime.sendMessage({ eventName: 'STATUS_CHANGED_ONLINE' });
+	sendRuntimeMessageSafely({ eventName: 'STATUS_CHANGED_ONLINE' });
 };
 
 self.onoffline = event => {
 	localStorage.setItem('offline', 'true');
-	aBrowser.runtime.sendMessage({ eventName: 'STATUS_CHANGED_OFFLINE' });
+	sendRuntimeMessageSafely({ eventName: 'STATUS_CHANGED_OFFLINE' });
 };
 
 function workspaceChanged() {
@@ -525,7 +525,33 @@ async function rerenderIntegrations() {
 	const tabIds = tabs.map(({ id }) => id);
 
 	for (const tabId of tabIds) {
-		aBrowser.tabs.sendMessage(tabId, { eventName: 'rerenderIntegrations' });
+		await sendTabMessageSafely(tabId, { eventName: 'rerenderIntegrations' });
+	}
+}
+
+async function sendTabMessageSafely(tabId, message) {
+	try {
+		await aBrowser.tabs.sendMessage(tabId, message);
+	} catch (error) {
+		const errorMessage = error && error.message ? error.message : '';
+		const hasNoReceiver = errorMessage.includes('Receiving end does not exist');
+
+		if (!hasNoReceiver) {
+			console.error(error);
+		}
+	}
+}
+
+async function sendRuntimeMessageSafely(message) {
+	try {
+		await aBrowser.runtime.sendMessage(message);
+	} catch (error) {
+		const errorMessage = error && error.message ? error.message : '';
+		const hasNoReceiver = errorMessage.includes('Receiving end does not exist');
+
+		if (!hasNoReceiver) {
+			console.error(error);
+		}
 	}
 }
 
@@ -583,6 +609,8 @@ aBrowser.runtime.onMessage.addListener((request, sender, sendResponse) => {
 		case 'changeStart':
 		case 'editTimeInterval':
 		case 'getEntryInProgress':
+		case 'findBitrix24ClockifyProject':
+		case 'getBitrix24TimeTotal':
 		case 'setDescription':
 		case 'removeProject':
 		case 'getProjects':

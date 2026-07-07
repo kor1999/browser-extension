@@ -264,6 +264,66 @@ class ClockifyIntegrationBase {
 		});
 	}
 
+	static async findBitrix24ClockifyProject({ projectName }, sendResponse) {
+		if (await isNavigatorOffline()) {
+			sendResponse('Connection is offline');
+			return;
+		}
+
+		const normalizedProjectName = normalizeBitrix24ProjectName(projectName);
+		if (!normalizedProjectName) {
+			sendResponse({ status: 200, data: { status: 'none', project: null } });
+			return;
+		}
+
+		const { data, error } = await ProjectTaskService.getProjectsWithFilter(
+			projectName,
+			1,
+			50,
+			false,
+			[]
+		);
+		if (error) {
+			sendResponse(error.message ? error.message : error.status);
+			return;
+		}
+
+		const matches = (data || []).filter(
+			project => normalizeBitrix24ProjectName(project.name) === normalizedProjectName
+		);
+
+		if (matches.length === 1) {
+			sendResponse({ status: 200, data: { status: 'single', project: matches[0] } });
+			return;
+		}
+
+		if (matches.length > 1) {
+			sendResponse({ status: 200, data: { status: 'multiple', project: null } });
+			return;
+		}
+
+		sendResponse({ status: 200, data: { status: 'none', project: null } });
+	}
+
+	static async getBitrix24TimeTotal({ taskId }, sendResponse) {
+		if (await isNavigatorOffline()) {
+			sendResponse('Connection is offline', 0);
+			return;
+		}
+
+		const marker = `[clockify-bitrix24-task:${taskId}]`;
+		const { totalSeconds, error, status } = await TimeEntry.getTotalDurationByDescriptionMarker(
+			marker
+		);
+
+		if (error) {
+			sendResponse(error.message ? error.message : error.status);
+			return;
+		}
+
+		sendResponse({ status, data: { totalSeconds } });
+	}
+
 	static async getLastUsedProjectFromTimeEntries({ forceTasks }, sendResponse) {
 		if (await isNavigatorOffline()) {
 			sendResponse('Connection is offline');
@@ -1404,6 +1464,14 @@ class ClockifyIntegrationBase {
 		}
 		sendResponse({ data, status });
 	}
+}
+
+function normalizeBitrix24ProjectName(name) {
+	return String(name || '')
+		.normalize('NFC')
+		.trim()
+		.toLowerCase()
+		.replace(/\s+/g, ' ');
 }
 
 class ClockifyIntegration extends ClockifyIntegrationBase {

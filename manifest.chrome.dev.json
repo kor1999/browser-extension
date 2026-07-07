@@ -22,6 +22,26 @@
                 "vendors.bundle.js",
                 "./global.content-script.bundle.js"
             ]
+        },
+        {
+            "matches": [
+                "https://b24-0411og.bitrix24.ru/*"
+            ],
+            "js": [
+                "contentScripts/clockifyLocales.js",
+                "contentScripts/service-localstorage.js",
+                "vendors.bundle.js",
+                "main.bundle.js",
+                "popupDlg/clockifyButton.js",
+                "integrations/bitrix24-utils.js",
+                "integrations/bitrix24.js"
+            ],
+            "css": [
+                "styles/main-integration.css",
+                "styles/react-datepicker.css"
+            ],
+            "run_at": "document_idle",
+            "all_frames": true
         }
     ],
     "options_page": "settings.html",
@@ -74,7 +94,6 @@
     "externally_connectable": {
         "ids": [
             "*"
-        ],
-        "accepts_tls_channel_id": false
+        ]
     }
 }

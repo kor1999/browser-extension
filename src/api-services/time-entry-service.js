@@ -125,6 +125,39 @@ class TimeEntry extends ClockifyService {
 		return { data, error };
 	}
 
+	static async getTotalDurationByDescriptionMarker(marker) {
+		let page = 1;
+		const limit = 50;
+		let totalSeconds = 0;
+
+		while (page <= 100) {
+			const { data, error, status } = await this.getTimeEntries(page, limit);
+			if (error) return { totalSeconds, error, status };
+
+			const entries = Array.isArray(data) ? data : [];
+			entries.forEach(entry => {
+				if (!entry.description || !entry.description.includes(marker)) return;
+
+				totalSeconds += this.durationInSeconds(entry);
+			});
+
+			if (entries.length < limit) break;
+			page += 1;
+		}
+
+		return { totalSeconds, status: 200 };
+	}
+
+	static durationInSeconds(entry) {
+		const interval = entry && entry.timeInterval;
+		const start = interval && interval.start ? new Date(interval.start).getTime() : null;
+		const end = interval && interval.end ? new Date(interval.end).getTime() : Date.now();
+
+		if (!start || Number.isNaN(start) || Number.isNaN(end) || end <= start) return 0;
+
+		return Math.floor((end - start) / 1000);
+	}
+
 	static async discardTimeEntry() {
 		const userId = await this.userId;
 
